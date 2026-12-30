@@ -1397,9 +1397,8 @@ const CONFIG = {
   empresa: "Neoenergia Coelba",
   unidade: "UTD",   // aparece sozinho enquanto o campo UTD estiver vazio
   tituloCard: "SOLICITAÇÃO DE SERVIÇO",
-  // "Turma Pesada" veio do modelo real do grupo; "Linha Viva (LV)" aparece citada nele.
-  // ⚠️ As demais são PROVISÓRIAS: confirmar a lista real.
-  turmas: ["Turma Pesada", "Linha Viva (LV)", "Turma Leve", "Poda", "Outra (descrever no relato)"],
+  // Só os TIPOS de turma (confirmado pelo Victor em 30/12). "Outra" cobre o que não se encaixar.
+  turmas: ["Pesada", "Leve", "Linha Viva", "Outra (descrever no relato)"],
   maxFotos: 6,   // quantas fotos cabem no card sem ficarem pequenas demais
   chaveHistorico: "solicitacoes_utd_v1"
 };
@@ -1851,7 +1850,10 @@ function linkGps(v){
    ===================================================================== */
 const ativo = c => !c.se || c.se();   // campo condicional está valendo agora?
 function faltando(){
-  return ORDEM_TELA.filter(c => ativo(c) && c.obrig && !(c.tipo === "arquivo" ? fotos.length : String(estado[c.id]||"").trim()));
+  return ORDEM_TELA.filter(c => ativo(c) && c.obrig && !(
+    c.tipo === "arquivo" ? fotos.length :
+    c.tipo === "numero"  ? Number(estado[c.id]) >= 1 :        // "0" ou "-5" não valem como quantidade
+    String(estado[c.id]||"").trim()));
 }
 /* "35 (estimativa)" ou "35 (número exato)" */
 function qtdTexto(curto){
@@ -2165,13 +2167,25 @@ async function compartilhar(){
 /* =====================================================================
    HISTÓRICO (localStorage = memória do navegador neste PC)
    ===================================================================== */
-const lerHist = () => JSON.parse(localStorage.getItem(CONFIG.chaveHistorico) || "[]");
-const gravarHist = h => { localStorage.setItem(CONFIG.chaveHistorico, JSON.stringify(h)); $("#qtdHist").textContent = h.length; };
+/* Se a memória do navegador estiver bloqueada ou o histórico corrompido, o formulário continua funcionando */
+function lerHist(){
+  try { const h = JSON.parse(localStorage.getItem(CONFIG.chaveHistorico) || "[]"); return Array.isArray(h) ? h : []; }
+  catch { return []; }
+}
+function gravarHist(h){
+  try { localStorage.setItem(CONFIG.chaveHistorico, JSON.stringify(h)); }
+  catch { toast("⚠️ Não consegui salvar no histórico deste aparelho (memória cheia ou bloqueada). Exporte o CSV."); }
+  $("#qtdHist").textContent = h.length;
+}
 
 function salvarHistorico(silencioso){
   const h = lerHist();
   const dados = {...estado};
   for (const c of CAMPOS) if (!ativo(c)) delete dados[c.id];   // não guarda campo escondido
+  // Se a pessoa enviou uma solicitação e, sem limpar, trocou o nº da ocorrência para mandar OUTRA,
+  // isso é um registro novo: não pode apagar o anterior do histórico.
+  const anterior = idAtual && h.find(r => r.id === idAtual);
+  if (anterior && String(anterior.ocorrencia||"").trim() !== String(estado.ocorrencia||"").trim()) idAtual = null;
   const reg = {id: idAtual || ("S" + Date.now()), salvoEm: new Date().toISOString(), temFoto: fotos.length > 0, ...dados};
   const i = h.findIndex(r => r.id === reg.id);
   if (i >= 0) h[i] = reg; else h.unshift(reg);
@@ -2215,9 +2229,18 @@ function exportarCsv(){
   const colsFim = CAMPOS.filter(c=>c.csvFim).sort((a,b) => a.csvFim - b.csvFim);   // colunas novas, depois de "Salvo em"
   const cab = ["ID", ...cols.map(c=>c.csv || c.rotulo), "Tem foto", "Salvo em", ...colsFim.map(c=>c.csv || c.rotulo)];
   const q = s => `"${String(s ?? "").replace(/"/g,'""')}"`;
+  /* Proteções para o Excel:
+     - "082741" viraria 82741 (perde o zero) e números longos viram 8,27E+11: vai como ="082741", que o Excel mostra como texto.
+     - Texto começando com = + - @ seria lido como fórmula: ganha um ' na frente. */
+  const celula = s => {
+    s = String(s ?? "");
+    if (/^\d+$/.test(s) && (s.startsWith("0") || s.length > 11)) return `="${s}"`;
+    if (/^[=+\-@]/.test(s)) return "'" + s;
+    return s;
+  };
   const linhas = h.map(r => [r.id, ...cols.map(c => c.tipo==="data" ? fmtData(r[c.id]) : c.tipo==="gps" ? linkGps(r[c.id]) : r[c.id]),
                              r.temFoto?"Sim":"Não", new Date(r.salvoEm).toLocaleString("pt-BR"),
-                             ...colsFim.map(c => r[c.id])].map(q).join(";"));
+                             ...colsFim.map(c => r[c.id])].map(celula).map(q).join(";"));
   baixarTexto("\uFEFF" + [cab.map(q).join(";"), ...linhas].join("\r\n"), `solicitacoes_${hoje()}.csv`, "text/csv;charset=utf-8");
 }
 function baixarTexto(conteudo, nome, tipo){
@@ -2318,7 +2341,11 @@ function aplicarColar(){
     }
     if (c.tipo==="simnao" && !c.opcoes) v = /^s/i.test(v) ? "Sim" : /^n/i.test(v) ? "Não" : "";
     if (c.tipo==="data"){ const m = v.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); v = m ? `${m[3].length===2?"20"+m[3]:m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}` : ""; }
-    if (c.tipo==="escolha") v = CONFIG.turmas.find(t => normal(t) === normal(v) || normal(t).startsWith(normal(v)) || normal(v).startsWith(normal(t))) || "";
+    if (c.tipo==="escolha"){
+      // "Turma pesada" → "Pesada"; "LV" → "Linha Viva". Compara sem acento e sem a palavra "turma".
+      const limpo = normal(v).replace(/^turma /, "").replace(/^lv$/, "linha viva");
+      v = CONFIG.turmas.find(t => normal(t) === limpo || normal(t).startsWith(limpo) || limpo.startsWith(normal(t))) || "";
+    }
     if (c.tipo==="curto" || c.tipo==="gps") v = v.split("\n").join(" | ");
     if (v){ estado[id] = v; n++; }
   }
@@ -2338,7 +2365,7 @@ function preencherExemplo(){
   if (temDados && !confirm("Trocar o que já foi preenchido pelos dados de exemplo?")) return;
   limpar(false);
   Object.assign(estado, {
-    data: hoje(), utd: "Porto Seguro", ocorrencia: "999001", equipe: "Equipe Leve 00 (exemplo)", nomeSol: "Fulano de Tal (exemplo)", matricula: "CLB000000", turma: "Turma Pesada",
+    data: hoje(), utd: "Porto Seguro", ocorrencia: "999001", equipe: "Equipe Leve 00 (exemplo)", nomeSol: "Fulano de Tal (exemplo)", matricula: "CLB000000", turma: "Pesada",
     relato: "Transformador de 45 kVA com vazamento de óleo na bucha secundária.\nPoste com base deteriorada, precisa substituir junto.",
     material: "01 transformador 75 kVA trifásico\n01 poste 11/600\n03 elos 6K",
     tensaoPrim: "13,8 kV", tensaoSec: "380/220 V",
