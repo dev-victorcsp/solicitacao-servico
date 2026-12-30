@@ -5,6 +5,8 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Solicitação de Serviço · UTD</title>
+<!-- Ícone da aba desenhado aqui mesmo: sem ele o navegador procura um favicon.ico que não existe e registra erro -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📋</text></svg>">
 <style>
   /* ====== Cores e base ====== */
   :root{
@@ -1871,7 +1873,8 @@ function textoZap(){
   const v = id => (estado[id]||"").trim() || "_(não informado)_";
   // Emoji de cada campo: vem do "zap" da lista CAMPOS, então para trocar um emoji mexa só lá
   const e = id => CAMPOS.find(c => c.id === id).zap;
-  const ocorr = (estado.ocorrencia||"").trim();
+  // Se a pessoa já digitou "OC 123", não repete: senão sairia "*OC.* OC 123"
+  const ocorr = (estado.ocorrencia||"").trim().replace(/^oc\b[.\-:\s]*/i, "");
   const S = [];
   S.push(`📋 *${CONFIG.tituloCard} – ${unidadeAtual().toUpperCase()}*\n${e("data")} *Data da solicitação:* ${fmtData(estado.data) || "_(não informado)_"}`);
   S.push(`${e("ocorrencia")} *Número da ocorrência*\n${ocorr ? "*OC.* " + ocorr : "_(não informado)_"}`);
