@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Solicitação de Serviço · UTD Porto Seguro</title>
+<title>Solicitação de Serviço · UTD</title>
 <style>
   /* ====== Cores e base ====== */
   :root{
@@ -1395,7 +1395,7 @@
    ===================================================================== */
 const CONFIG = {
   empresa: "Neoenergia Coelba",
-  unidade: "UTD Porto Seguro",
+  unidade: "UTD",   // aparece sozinho enquanto o campo UTD estiver vazio
   tituloCard: "SOLICITAÇÃO DE SERVIÇO",
   // "Turma Pesada" veio do modelo real do grupo; "Linha Viva (LV)" aparece citada nele.
   // ⚠️ As demais são PROVISÓRIAS: confirmar a lista real.
@@ -1403,6 +1403,14 @@ const CONFIG = {
   maxFotos: 6,   // quantas fotos cabem no card sem ficarem pequenas demais
   chaveHistorico: "solicitacoes_utd_v1"
 };
+
+/* UTD escolhida pela pessoa (campo de texto livre). Vazio = só "UTD".
+   Aceita "Porto Seguro" ou "UTD Porto Seguro" sem repetir o "UTD". */
+const CHAVE_UTD = "solicitacoes_utd_ultima";
+function unidadeAtual(){
+  const u = String(estado.utd || "").trim().replace(/^utd\s+/i, "");
+  return u ? "UTD " + u : CONFIG.unidade;
+}
 
 /* Tensões: um lugar só para as opções dos botões E para reconhecê-las no texto colado.
    valor = o texto padronizado que aparece em tudo (botão, card, WhatsApp, CSV).
@@ -1430,6 +1438,10 @@ const TENSOES = {
 const CAMPOS = [
   {id:"data",        rotulo:"Data da solicitação",        tipo:"data",    obrig:true,  zap:"📅"},
   {id:"ocorrencia",  rotulo:"Nº da Ocorrência",           tipo:"curto",   obrig:true,  zap:"🔢"},
+  // Texto livre (cada um escreve a sua base). As sugestões só ajudam a digitar igual,
+  // e o aparelho lembra a última UTD usada. csvFim:5 = coluna nova no fim do CSV.
+  {id:"utd",         rotulo:"UTD (sua base)",             tipo:"curto",   obrig:true,  zap:"🏢", csvFim:5, csv:"UTD",
+   sugestoes:["Porto Seguro","Eunápolis"], dica:"Ex.: Porto Seguro, Eunápolis"},
   {id:"equipe",      rotulo:"Equipe Solicitante",         tipo:"curto",   obrig:true,  zap:"👷"},
   {id:"nomeSol",     rotulo:"Nome do Solicitante",        tipo:"curto",   obrig:true,  zap:"🙋", csvFim:3},
   // Opcional (quem é de fora pode não ter) e só fica no histórico e no CSV: não vai para o grupo
@@ -1460,7 +1472,7 @@ const CAMPOS = [
 /* Como os campos aparecem na TELA: em blocos, na ordem abaixo.
    A lista CAMPOS não mudou de ordem de propósito: é ela que define as colunas do CSV. */
 const BLOCOS = [
-  {titulo:"Quem pede",               campos:["data","ocorrencia","equipe","nomeSol","matricula"]},
+  {titulo:"Quem pede",               campos:["data","utd","ocorrencia","equipe","nomeSol","matricula"]},
   {titulo:"O problema",              campos:["relato","interrompido","qtdClientes","tipoQtd","foto"]},
   {titulo:"O que precisa",           campos:["turma","caminhao","material","tensaoPrim","tensaoSec"]},
   {titulo:"Onde fica e observações", campos:["refFisica","refEletrica","pg","gps","obs"]}
@@ -1504,7 +1516,13 @@ function montarFormulario(){
     const lab = `<label for="f_${c.id}">${c.rotulo}${c.obrig ? ' <span class="obr">*</span>' : ''}</label>`;
     let campo = "";
     switch(c.tipo){
-      case "curto":  campo = `<input type="text" id="f_${c.id}" maxlength="120">`; break;
+      case "curto":
+        // "sugestoes" vira um <datalist>: o navegador mostra as opções, mas aceita qualquer texto
+        campo = `<input type="text" id="f_${c.id}" maxlength="120"` +
+                (c.dica ? ` placeholder="${c.dica}"` : "") +
+                (c.sugestoes ? ` list="lista_${c.id}" autocomplete="off"` : "") + `>` +
+                (c.sugestoes ? `<datalist id="lista_${c.id}">${c.sugestoes.map(s=>`<option value="${s}">`).join("")}</datalist>` : "");
+        break;
       case "data":   campo = `<input type="date" id="f_${c.id}">`; break;
       case "longo":  campo = `<textarea id="f_${c.id}" maxlength="${c.max || 600}"></textarea>`; break;
       case "material":
@@ -1576,7 +1594,11 @@ function ligarEventos(){
         };
       }
     } else {
-      el.oninput = () => { estado[c.id] = el.value; atualizar(); };
+      el.oninput = () => {
+        estado[c.id] = el.value;
+        if (c.id === "utd") try { localStorage.setItem(CHAVE_UTD, el.value.trim()); } catch {}   // lembra para a próxima
+        atualizar();
+      };
     }
   }
   $("#btnGps").onclick = pegarGps;
@@ -1849,7 +1871,7 @@ function textoZap(){
   const e = id => CAMPOS.find(c => c.id === id).zap;
   const ocorr = (estado.ocorrencia||"").trim();
   const S = [];
-  S.push(`📋 *${CONFIG.tituloCard} – ${CONFIG.unidade.toUpperCase()}*\n${e("data")} *Data da solicitação:* ${fmtData(estado.data) || "_(não informado)_"}`);
+  S.push(`📋 *${CONFIG.tituloCard} – ${unidadeAtual().toUpperCase()}*\n${e("data")} *Data da solicitação:* ${fmtData(estado.data) || "_(não informado)_"}`);
   S.push(`${e("ocorrencia")} *Número da ocorrência*\n${ocorr ? "*OC.* " + ocorr : "_(não informado)_"}`);
   S.push(`${e("relato")} *Qual o defeito encontrado:*\n${v("relato")}`);
   S.push(`${e("turma")} *Qual turma necessária:*\n${v("turma")}`);
@@ -1929,7 +1951,7 @@ function desenharCard(){
   // Rodapé
   ctx.fillStyle = "#00402a"; ctx.fillRect(0, H-RODAPE, cv.width, RODAPE);
   ctx.fillStyle = "#fff"; ctx.font = "400 22px Segoe UI, Arial";
-  ctx.fillText(CONFIG.empresa + " • " + CONFIG.unidade + " • Gerado pelo formulário padrão", 48, H-20);
+  ctx.fillText(CONFIG.empresa + " • " + unidadeAtual() + " • Gerado pelo formulário padrão", 48, H-20);
 }
 
 /* Pinta o card e devolve o y onde o conteúdo terminou.
@@ -1953,7 +1975,7 @@ function pintarCard(ctx, H, medindo){
   ctx.fillStyle = "#fff";
   linhasOc.forEach((l,i) => ctx.fillText(l, M, 176 + i*38));
   ctx.font = "700 46px Segoe UI, Arial"; ctx.fillText(CONFIG.tituloCard, M, 78);
-  ctx.font = "400 30px Segoe UI, Arial"; ctx.fillText(CONFIG.unidade + "  •  " + (fmtData(v("data")) || "--/--/----"), M, 128);
+  ctx.font = "400 30px Segoe UI, Arial"; ctx.fillText(unidadeAtual() + "  •  " + (fmtData(v("data")) || "--/--/----"), M, 128);
   if (ocCabe){
     ctx.font = "700 30px Segoe UI, Arial";
     ctx.fillStyle = "#fff"; retRedondo(ctx, W-M-wOc, 52, wOc, 64, 32); ctx.fill();
@@ -2165,9 +2187,9 @@ function desenharHistorico(){
   const h = lerHist().filter(r => JSON.stringify(r).toLowerCase().includes(termo));
   const tab = $("#tabela");
   if (!h.length){ tab.innerHTML = "<tr><td>Nenhuma solicitação salva ainda.</td></tr>"; return; }
-  tab.innerHTML = `<tr><th>Data</th><th>Ocorrência</th><th>Equipe</th><th>Solicitante</th><th>Matrícula</th><th>Turma</th><th>Tensão prim.</th><th>Tensões sec.</th><th>PG</th><th>Caminhão</th><th>Cliente int.</th><th>Relato</th><th></th></tr>` +
+  tab.innerHTML = `<tr><th>Data</th><th>UTD</th><th>Ocorrência</th><th>Equipe</th><th>Solicitante</th><th>Matrícula</th><th>Turma</th><th>Tensão prim.</th><th>Tensões sec.</th><th>PG</th><th>Caminhão</th><th>Cliente int.</th><th>Relato</th><th></th></tr>` +
     h.map(r => `<tr>
-      <td>${fmtData(r.data)}</td><td><b>${esc(r.ocorrencia)}</b></td><td>${esc(r.equipe)}</td><td>${esc(r.nomeSol)}</td><td>${esc(r.matricula)}</td><td>${esc(r.turma)}</td><td>${esc(r.tensaoPrim)}</td><td>${esc(r.tensaoSec)}</td><td>${esc(r.pg)}</td>
+      <td>${fmtData(r.data)}</td><td>${esc(r.utd)}</td><td><b>${esc(r.ocorrencia)}</b></td><td>${esc(r.equipe)}</td><td>${esc(r.nomeSol)}</td><td>${esc(r.matricula)}</td><td>${esc(r.turma)}</td><td>${esc(r.tensaoPrim)}</td><td>${esc(r.tensaoSec)}</td><td>${esc(r.pg)}</td>
       <td><span class="tag ${r.caminhao==="Não"?"sim":"nao"}">${esc(r.caminhao)}</span></td>
       <td><span class="tag ${r.interrompido==="Sim"?"sim":"nao"}">${esc(r.interrompido)}${r.interrompido==="Sim" && r.qtdClientes ? " · " + esc(r.qtdClientes) + (r.tipoQtd==="Estimativa" ? " (estim.)" : "") : ""}</span></td>
       <td>${esc((r.relato||"").slice(0,70))}${(r.relato||"").length>70?"…":""}</td>
@@ -2194,7 +2216,7 @@ function exportarCsv(){
   const h = lerHist(); if (!h.length){ toast("Histórico vazio."); return; }
   const cols = CAMPOS.filter(c=>c.tipo!=="arquivo" && !c.csvFim);
   const colsFim = CAMPOS.filter(c=>c.csvFim).sort((a,b) => a.csvFim - b.csvFim);   // colunas novas, depois de "Salvo em"
-  const cab = ["ID", ...cols.map(c=>c.csv || c.rotulo), "Tem foto", "Salvo em", ...colsFim.map(c=>c.rotulo)];
+  const cab = ["ID", ...cols.map(c=>c.csv || c.rotulo), "Tem foto", "Salvo em", ...colsFim.map(c=>c.csv || c.rotulo)];
   const q = s => `"${String(s ?? "").replace(/"/g,'""')}"`;
   const linhas = h.map(r => [r.id, ...cols.map(c => c.tipo==="data" ? fmtData(r[c.id]) : c.tipo==="gps" ? linkGps(r[c.id]) : r[c.id]),
                              r.temFoto?"Sim":"Não", new Date(r.salvoEm).toLocaleString("pt-BR"),
@@ -2212,6 +2234,7 @@ function baixarTexto(conteudo, nome, tipo){
    "_acesso" é especial: o grupo escreve "Fácil acesso", que não diz se entra caminhão,
    então o texto vai para Observações e o Sim/Não fica para a pessoa marcar. */
 const APELIDOS = {
+  utd:["utd","base","unidade"],
   ocorrencia:["numero da ocorrencia","n da ocorrencia","no da ocorrencia","n ocorrencia","ocorrencia"],
   relato:["qual o defeito encontrado","defeito encontrado","relato do defeito","relato","defeito"],
   turma:["qual turma necessaria","turma necessaria","turma"],
@@ -2318,7 +2341,7 @@ function preencherExemplo(){
   if (temDados && !confirm("Trocar o que já foi preenchido pelos dados de exemplo?")) return;
   limpar(false);
   Object.assign(estado, {
-    data: hoje(), ocorrencia: "999001", equipe: "Equipe Leve 00 (exemplo)", nomeSol: "Fulano de Tal (exemplo)", matricula: "CLB000000", turma: "Turma Pesada",
+    data: hoje(), utd: "Porto Seguro", ocorrencia: "999001", equipe: "Equipe Leve 00 (exemplo)", nomeSol: "Fulano de Tal (exemplo)", matricula: "CLB000000", turma: "Turma Pesada",
     relato: "Transformador de 45 kVA com vazamento de óleo na bucha secundária.\nPoste com base deteriorada, precisa substituir junto.",
     material: "01 transformador 75 kVA trifásico\n01 poste 11/600\n03 elos 6K",
     tensaoPrim: "13,8 kV", tensaoSec: "380/220 V",
@@ -2352,7 +2375,10 @@ function limpar(perguntar = true){
   if (perguntar && !confirm("Limpar o formulário?")) return;
   for (const k in estado) delete estado[k];
   fotos = []; idAtual = null; tentouEnviar = false;
-  montarFormulario(); estado.data = hoje(); $("#f_data").value = estado.data; atualizar();
+  montarFormulario(); estado.data = hoje(); $("#f_data").value = estado.data;
+  try { estado.utd = localStorage.getItem(CHAVE_UTD) || ""; } catch { estado.utd = ""; }   // última UTD deste aparelho
+  $("#f_utd").value = estado.utd;
+  atualizar();
 }
 function mostrar(qual){
   $("#telaForm").classList.toggle("oculto", qual!=="form");
@@ -2364,7 +2390,7 @@ function mostrar(qual){
 }
 let tToast; function toast(m){ const t=$("#toast"); t.textContent=m; t.classList.add("on"); clearTimeout(tToast); tToast=setTimeout(()=>t.classList.remove("on"),2600); }
 
-$("#subtitulo").textContent = CONFIG.empresa + " · " + CONFIG.unidade;
+$("#subtitulo").textContent = CONFIG.empresa;
 $("#abaForm").onclick = () => mostrar("form");
 $("#abaHist").onclick = () => mostrar("hist");
 $("#btnLimpar").onclick = () => limpar();
