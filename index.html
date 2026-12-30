@@ -147,7 +147,7 @@
       <canvas id="previa" width="1080" height="1350"></canvas>
       <div class="acoes">
         <button class="btn" id="btnPng">🖼️ Baixar card (PNG)</button>
-        <button class="btn leve" id="btnCompartilhar">📤 Enviar card e texto</button>
+        <button class="btn leve" id="btnCompartilhar">📤 Enviar card (texto vai copiado)</button>
       </div>
     </div>
     <div class="painel" style="margin-top:18px">
@@ -2144,17 +2144,14 @@ async function canvasParaArquivo(canvas, nome, tipo){
    Se o navegador não deixar, faz à mão: baixa o card e copia o texto. */
 async function compartilhar(){
   if (!conferir()) return;
-  // Copia antes, porque alguns aplicativos mostram a foto e descartam o texto
+  // O texto vai para a área de transferência e o compartilhamento leva SÓ o card.
+  // Se o texto fosse junto, o WhatsApp o colocaria como legenda da imagem, repetindo o card.
   await copiarTexto();
   try {
     const card = await canvasParaArquivo($("#previa"), nomeArquivo(), "image/png");
-    const originais = await Promise.all(fotos.map((f, i) =>
-      canvasParaArquivo(f, nomeArquivo().replace(".png", `_foto${i+1}.jpg`), "image/jpeg")));
-    // Tenta com tudo; se o aparelho não aceitar tantos arquivos, vai só o card
-    const dados = [[card, ...originais], [card]].map(files => ({files, text: textoZap()}))
-      .find(d => navigator.canShare && navigator.canShare(d));
-    if (dados){
-      toast("Se o texto não aparecer junto, é só colar: já está copiado.");
+    const dados = {files: [card]};   // sem "text" de propósito
+    if (navigator.canShare && navigator.canShare(dados)){
+      toast("Texto copiado! Envie o card e depois cole o texto na conversa.");
       await navigator.share(dados);
       return;
     }
