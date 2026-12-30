@@ -1397,8 +1397,8 @@ const CONFIG = {
   empresa: "Neoenergia Coelba",
   unidade: "UTD",   // aparece sozinho enquanto o campo UTD estiver vazio
   tituloCard: "SOLICITAÇÃO DE SERVIÇO",
-  // Só os TIPOS de turma (confirmado pelo Victor em 30/12). "Outra" cobre o que não se encaixar.
-  turmas: ["Pesada", "Leve", "Linha Viva", "Outra (descrever no relato)"],
+  // Lista confirmada pelo Victor em 30/12. "Outra" cobre o que não se encaixar.
+  turmas: ["Turma Pesada", "Linha Viva (LV)", "Turma Leve", "Poda", "Outra (descrever no relato)"],
   maxFotos: 6,   // quantas fotos cabem no card sem ficarem pequenas demais
   chaveHistorico: "solicitacoes_utd_v1"
 };
@@ -2343,8 +2343,9 @@ function aplicarColar(){
     if (c.tipo==="data"){ const m = v.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); v = m ? `${m[3].length===2?"20"+m[3]:m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}` : ""; }
     if (c.tipo==="escolha"){
       // "Turma pesada" → "Pesada"; "LV" → "Linha Viva". Compara sem acento e sem a palavra "turma".
-      const limpo = normal(v).replace(/^turma /, "").replace(/^lv$/, "linha viva");
-      v = CONFIG.turmas.find(t => normal(t) === limpo || normal(t).startsWith(limpo) || limpo.startsWith(normal(t))) || "";
+      const base = s => normal(s).replace(/^turma /, "").replace(/ lv$/, "").replace(/^lv$/, "linha viva");
+      const limpo = base(v);
+      v = CONFIG.turmas.find(t => base(t) === limpo || base(t).startsWith(limpo) || limpo.startsWith(base(t))) || "";
     }
     if (c.tipo==="curto" || c.tipo==="gps") v = v.split("\n").join(" | ");
     if (v){ estado[id] = v; n++; }
@@ -2365,7 +2366,7 @@ function preencherExemplo(){
   if (temDados && !confirm("Trocar o que já foi preenchido pelos dados de exemplo?")) return;
   limpar(false);
   Object.assign(estado, {
-    data: hoje(), utd: "Porto Seguro", ocorrencia: "999001", equipe: "Equipe Leve 00 (exemplo)", nomeSol: "Fulano de Tal (exemplo)", matricula: "CLB000000", turma: "Pesada",
+    data: hoje(), utd: "Porto Seguro", ocorrencia: "999001", equipe: "Equipe Leve 00 (exemplo)", nomeSol: "Fulano de Tal (exemplo)", matricula: "CLB000000", turma: "Turma Pesada",
     relato: "Transformador de 45 kVA com vazamento de óleo na bucha secundária.\nPoste com base deteriorada, precisa substituir junto.",
     material: "01 transformador 75 kVA trifásico\n01 poste 11/600\n03 elos 6K",
     tensaoPrim: "13,8 kV", tensaoSec: "380/220 V",
