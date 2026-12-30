@@ -113,6 +113,11 @@
   .oculto{display:none!important}
   dialog{border:none;border-radius:10px;max-width:560px;width:92%}
   dialog textarea{min-height:200px}
+  #dlgEnviar ol{padding-left:0;list-style:none;margin:12px 0}
+  #dlgEnviar li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid #e3e8e5}
+  #dlgEnviar .num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--verde);color:#fff;display:grid;place-items:center;font-weight:700}
+  #dlgEnviar li .btn{margin-top:8px}
+  #dlgEnviar .ok{background:#e7f5ec;border-radius:8px;padding:10px;font-size:14px}
 </style>
 </head>
 <body>
@@ -148,8 +153,8 @@
       <h2>Prévia do card</h2>
       <canvas id="previa" width="1080" height="1350"></canvas>
       <div class="acoes">
-        <button class="btn" id="btnPng">🖼️ Baixar card (PNG)</button>
-        <button class="btn leve" id="btnCompartilhar">📤 Enviar card (texto vai copiado)</button>
+        <button class="btn" id="btnCompartilhar">📤 Enviar solicitação</button>
+        <button class="btn sec" id="btnPng">🖼️ Baixar card (PNG)</button>
       </div>
     </div>
     <div class="painel" style="margin-top:18px">
@@ -161,7 +166,7 @@
         <button class="btn leve" id="btnSalvar">Salvar no histórico</button>
         <button class="btn leve" id="btnPlanilha">📊 Registrar na planilha</button>
       </div>
-      <div class="dica">Ao tocar em Enviar: o card vai para o Zap, o texto fica copiado e, na volta, abre a planilha (Microsoft Forms) já preenchida. Lá é só tocar em Enviar. A solicitação também fica no histórico deste aparelho.</div>
+      <div class="dica">Ao tocar em Enviar solicitação: o texto fica copiado e o card vai para o Zap (no PC, ele é baixado e abre uma janela com os passos). Depois abre a planilha (Microsoft Forms) já preenchida: lá é só tocar em Enviar. A solicitação também fica no histórico deste aparelho.</div>
     </div>
   </section>
 </main>
@@ -192,6 +197,26 @@
   <div class="acoes">
     <button class="btn" id="btnAplicarColar">Preencher campos</button>
     <button class="btn sec" id="btnFecharColar">Cancelar</button>
+  </div>
+</dialog>
+
+<!-- Janela de envio no PC (onde o navegador não abre o compartilhar do Zap) -->
+<dialog id="dlgEnviar">
+  <h3 style="margin-top:0">📤 Enviar solicitação</h3>
+  <div class="ok">✅ <b>Texto copiado</b> e <b>card baixado</b> (pasta Downloads).</div>
+  <ol>
+    <li><span class="num">1</span><div><b>Abra o grupo no WhatsApp</b><br>
+      <button class="btn sec" id="dlgZapWeb">💬 Abrir WhatsApp Web</button></div></li>
+    <li><span class="num">2</span><div><b>Anexe o card e cole o texto</b><br>
+      <span class="dica">Arraste o card da pasta Downloads para a conversa e cole o texto com <b>Ctrl+V</b>.</span></div></li>
+    <li><span class="num">3</span><div><b>Registre na planilha</b><br>
+      <span class="dica">Abre o Forms já preenchido em outra aba. Confira e clique em <b>Enviar</b> lá.</span><br>
+      <button class="btn" id="dlgPlanilha">📊 Abrir planilha (Forms)</button></div></li>
+  </ol>
+  <div class="acoes">
+    <button class="btn leve" id="dlgCopiar">📋 Copiar texto de novo</button>
+    <button class="btn leve" id="dlgPng">🖼️ Baixar card de novo</button>
+    <button class="btn sec" id="dlgFechar">Fechar</button>
   </div>
 </dialog>
 
@@ -2200,8 +2225,19 @@ function linkPlanilha(){
    pelo navegador (pop-up). A solicitação já está salva no histórico, então nada se perde. */
 function irParaPlanilha(){
   if (!conferir()) return;
+  // No PC o clique é direto, então dá para abrir em outra aba e o formulário continua aberto.
+  if (!navigator.share){ abrirPlanilhaNovaAba(); return; }
   toast("Abrindo a planilha... é só tocar em Enviar (Submit) no fim do Forms.");
   setTimeout(() => { location.href = linkPlanilha(); }, 900);
+}
+function abrirPlanilhaNovaAba(){
+  const aba = window.open(linkPlanilha(), "_blank");
+  if (!aba) location.href = linkPlanilha();   // se o navegador bloquear a aba nova, abre nesta
+}
+/* PC: a janela guia os 3 passos (WhatsApp Web, anexar e colar, planilha) */
+function abrirDlgEnviar(){
+  $("#dlgPlanilha").textContent = "📊 Abrir planilha (Forms)";
+  $("#dlgEnviar").showModal();
 }
 
 async function compartilhar(){
@@ -2222,8 +2258,7 @@ async function compartilhar(){
     if (erro.name === "AbortError") return;   // a pessoa fechou a janela de compartilhar
   }
   salvarPng();
-  toast("Card baixado e texto copiado. Anexe o card no grupo e cole o texto.");
-  setTimeout(irParaPlanilha, 1500);   // dá tempo de ler o aviso e o download começar
+  abrirDlgEnviar();
 }
 
 /* =====================================================================
@@ -2490,6 +2525,11 @@ $("#barraEnviar").onclick = compartilhar;
 $("#barraFalta").onclick = irParaFaltando;
 $("#btnSalvar").onclick = () => salvarHistorico(false);
 $("#btnPlanilha").onclick = irParaPlanilha;
+$("#dlgZapWeb").onclick = () => window.open("https://web.whatsapp.com/", "_blank");
+$("#dlgPlanilha").onclick = () => { abrirPlanilhaNovaAba(); $("#dlgPlanilha").textContent = "📊 Abrir de novo"; };
+$("#dlgCopiar").onclick = async () => { await copiarTexto(); toast("Texto copiado de novo."); };
+$("#dlgPng").onclick = salvarPng;
+$("#dlgFechar").onclick = () => $("#dlgEnviar").close();
 $("#btnCsv").onclick = exportarCsv;
 $("#btnBackup").onclick = () => baixarTexto(JSON.stringify(lerHist(),null,1), `backup_solicitacoes_${hoje()}.json`, "application/json");
 $("#inpBackup").onchange = e => { const f = e.target.files[0]; if(!f) return; f.text().then(t => {
