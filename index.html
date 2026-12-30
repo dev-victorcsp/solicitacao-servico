@@ -159,8 +159,9 @@
         <button class="btn" id="btnCopiar">📋 Copiar texto</button>
         <button class="btn leve" id="btnZap">Abrir no WhatsApp (só texto)</button>
         <button class="btn leve" id="btnSalvar">Salvar no histórico</button>
+        <button class="btn leve" id="btnPlanilha">📊 Registrar na planilha</button>
       </div>
-      <div class="dica">Ao enviar, copiar ou baixar, a solicitação é salva sozinha no histórico deste aparelho.</div>
+      <div class="dica">Ao tocar em Enviar: o card vai para o Zap, o texto fica copiado e, na volta, abre a planilha (Microsoft Forms) já preenchida. Lá é só tocar em Enviar. A solicitação também fica no histórico deste aparelho.</div>
     </div>
   </section>
 </main>
@@ -1405,6 +1406,37 @@ const CONFIG = {
   chaveHistorico: "solicitacoes_utd_v1"
 };
 
+/* PLANILHA: Microsoft Forms da Coelba. Cada resposta do Forms cai sozinha no Excel dele.
+   Os códigos "r..." vêm do link pré-preenchido que o Forms gera (um por pergunta).
+   Se alguém recriar o Forms, é só gerar um link pré-preenchido novo e trocar os códigos aqui.
+   Campo com código vazio ("") simplesmente não é enviado. */
+const FORMS = {
+  url: "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=vAkaA7-i30SIjk4JNVt6JMSIaybLojpGjdS2NuEOKsJURUFLM1Y0QlpKVDJOOTAySzlDSjVPNzFENC4u",
+  codigos: {
+    id:           "r9daaebdec07f4a82b4843f78aa120ecb",
+    data:         "r808572893eee4fa4b59094ff43f355d1",
+    utd:          "re487f0ad5de843df8a10795e3e3f24f4",
+    ocorrencia:   "r427d967ea2c044e696dfd79ae0c3a95f",
+    equipe:       "r389bf857228a42cd994de99b39c3d1b3",
+    nomeSol:      "r0ea388a96b7b4609b6908a36bc076a8f",
+    matricula:    "r095019c65eab4dc7aa8887159daa37df",
+    relato:       "rbb148c377ab14b8dbde32fc908914ab6",
+    interrompido: "rbd05e5a3a254460c9be3a5eed07ed940",
+    qtdClientes:  "rdae92263ed32496caa161e63e728ccc9",
+    tipoQtd:      "r1c2911e90ef543e187fcada0ebf48842",
+    turma:        "r2be41336ee8c459a93e1649764b0194d",
+    caminhao:     "rb37c839462d54434a2fc832284d4c083",
+    material:     "r2724cc64c6e344b6be396f71b16e53d3",
+    tensaoPrim:   "r4d76f3245a234e97b5541502b7ef4b13",
+    tensaoSec:    "r0347d0cc0e634454828dd894e4dcc633",
+    refFisica:    "rb7f1e201256f4a019ae3f565d2212038",
+    refEletrica:  "reca83da85daf444aae9509c5ae5d2233",
+    pg:           "r4703af4c85b646f4b337551978e14831",
+    gps:          "",   // ⚠️ faltou no link pré-preenchido: pedir o código
+    obs:          ""    // ⚠️ faltou no link pré-preenchido: pedir o código
+  }
+};
+
 /* UTD escolhida pela pessoa (campo de texto livre). Vazio = só "UTD".
    Aceita "Porto Seguro" ou "UTD Porto Seguro" sem repetir o "UTD". */
 const CHAVE_UTD = "solicitacoes_utd_ultima";
@@ -2147,6 +2179,31 @@ async function canvasParaArquivo(canvas, nome, tipo){
 /* Enviar: abre o "compartilhar" do aparelho com o card, as fotos inteiras e o texto (que já leva o link do mapa).
    As fotos vão também separadas porque no card elas são recortadas para caber.
    Se o navegador não deixar, faz à mão: baixa o card e copia o texto. */
+/* Monta o link do Forms já preenchido com esta solicitação.
+   Pergunta de ESCOLHA vai entre aspas ("Sim"), igual ao link que o próprio Forms gera. */
+function linkPlanilha(){
+  const c = FORMS.codigos, partes = [];
+  const por = (id, valor, escolha) => {
+    valor = String(valor ?? "").trim();
+    if (!c[id] || !valor) return;
+    partes.push(c[id] + "=" + encodeURIComponent(escolha ? `"${valor}"` : valor));
+  };
+  por("id", idAtual);
+  por("data", fmtData(estado.data));
+  for (const k of ["utd","ocorrencia","equipe","nomeSol","matricula","relato","material","refFisica","refEletrica","pg","obs"]) por(k, estado[k]);
+  por("gps", linkGps((estado.gps||"").trim()));
+  for (const k of ["interrompido","turma","caminhao","tensaoPrim","tensaoSec"]) por(k, estado[k], true);
+  if (estado.interrompido === "Sim"){ por("qtdClientes", estado.qtdClientes); por("tipoQtd", estado.tipoQtd, true); }
+  return FORMS.url + (partes.length ? "&" + partes.join("&") : "");
+}
+/* Abre o Forms NA MESMA ABA. Abrir em aba nova depois do compartilhar seria bloqueado
+   pelo navegador (pop-up). A solicitação já está salva no histórico, então nada se perde. */
+function irParaPlanilha(){
+  if (!conferir()) return;
+  toast("Abrindo a planilha... é só tocar em Enviar (Submit) no fim do Forms.");
+  setTimeout(() => { location.href = linkPlanilha(); }, 900);
+}
+
 async function compartilhar(){
   if (!conferir()) return;
   // O texto vai para a área de transferência e o compartilhamento leva SÓ o card.
@@ -2158,6 +2215,7 @@ async function compartilhar(){
     if (navigator.canShare && navigator.canShare(dados)){
       toast("Texto copiado! Envie o card e depois cole o texto na conversa.");
       await navigator.share(dados);
+      irParaPlanilha();   // voltou do Zap: registra na planilha
       return;
     }
   } catch (erro) {
@@ -2165,6 +2223,7 @@ async function compartilhar(){
   }
   salvarPng();
   toast("Card baixado e texto copiado. Anexe o card no grupo e cole o texto.");
+  setTimeout(irParaPlanilha, 1500);   // dá tempo de ler o aviso e o download começar
 }
 
 /* =====================================================================
@@ -2430,6 +2489,7 @@ $("#btnCompartilhar").onclick = compartilhar;
 $("#barraEnviar").onclick = compartilhar;
 $("#barraFalta").onclick = irParaFaltando;
 $("#btnSalvar").onclick = () => salvarHistorico(false);
+$("#btnPlanilha").onclick = irParaPlanilha;
 $("#btnCsv").onclick = exportarCsv;
 $("#btnBackup").onclick = () => baixarTexto(JSON.stringify(lerHist(),null,1), `backup_solicitacoes_${hoje()}.json`, "application/json");
 $("#inpBackup").onchange = e => { const f = e.target.files[0]; if(!f) return; f.text().then(t => {
