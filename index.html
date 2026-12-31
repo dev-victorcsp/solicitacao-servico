@@ -26,8 +26,8 @@
   main{max-width:1150px;margin:0 auto;padding:18px;display:grid;grid-template-columns:1fr 420px;gap:18px}
   @media (max-width:900px){main{grid-template-columns:1fr}}
   main>section{min-width:0}   /* sem isso a tabela larga do histórico empurrava a página para o lado no celular */
-  td.acoes-linha{display:flex;flex-wrap:wrap;gap:4px;min-width:150px}
-  td.acoes-linha .btn{min-height:38px;padding:6px 10px;font-size:13px}
+  .acoes-linha{display:flex;flex-wrap:wrap;gap:4px;min-width:150px}
+  .acoes-linha .btn{min-height:38px;padding:6px 10px;font-size:13px}
   .painel{background:#fff;border:1px solid var(--borda);border-radius:10px;padding:16px}
   .painel h2{font-size:16px;margin:0 0 12px;color:var(--verde-esc)}
   /* Cada bloco do formulário é um <fieldset>, e o título dele é a <legend> */
@@ -757,9 +757,9 @@ function desenharHistorico(){
   if (!h.length){ tab.innerHTML = "<tr><td>Nenhuma solicitação salva ainda.</td></tr>"; return; }
   tab.innerHTML = `<tr><th></th><th>Data</th><th>UTD</th><th>Ocorrência</th><th>Equipe</th><th>Solicitante</th><th>Matrícula</th><th>Turma</th><th>Tensão prim.</th><th>Tensões sec.</th><th>PG</th><th>Caminhão</th><th>Cliente int.</th><th>Relato</th></tr>` +
     h.map(r => `<tr>
-      <td class="acoes-linha"><button class="btn sec" data-planilha="${r.id}">📊 Planilha</button>
+      <td><div class="acoes-linha"><button class="btn sec" data-planilha="${r.id}">📊 Planilha</button>
           <button class="btn sec" data-abrir="${r.id}">Abrir</button>
-          <button class="btn perigo" data-apagar="${r.id}" aria-label="Apagar">✕</button></td>
+          <button class="btn perigo" data-apagar="${r.id}" aria-label="Apagar">✕</button></div></td>
       <td>${fmtData(r.data)}</td><td>${esc(r.utd)}</td><td><b>${esc(r.ocorrencia)}</b></td><td>${esc(r.equipe)}</td><td>${esc(r.nomeSol)}</td><td>${esc(r.matricula)}</td><td>${esc(r.turma)}</td><td>${esc(r.tensaoPrim)}</td><td>${esc(r.tensaoSec)}</td><td>${esc(r.pg)}</td>
       <td><span class="tag ${r.caminhao==="Não"?"sim":"nao"}">${esc(r.caminhao)}</span></td>
       <td><span class="tag ${r.interrompido==="Sim"?"sim":"nao"}">${esc(r.interrompido)}${r.interrompido==="Sim" && r.qtdClientes ? " · " + esc(r.qtdClientes) : ""}</span></td>
