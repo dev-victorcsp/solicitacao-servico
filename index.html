@@ -131,7 +131,7 @@
     <div class="painel">
       <h2>Mensagem para o WhatsApp</h2>
       <pre id="texto"></pre>
-      <div class="dica">Para enviar, use o <b>📤 Enviar</b> da barra de baixo: o texto e as fotos vão juntos para o Zap e, na volta, abre a planilha já preenchida.</div>
+      <div class="dica">Para enviar, use o <b>📤 Enviar</b> da barra de baixo: o texto e as fotos vão juntos para o Zap, e a solicitação fica salva no histórico.</div>
       <div class="acoes discreto">
         <button class="btn leve" id="btnCopiar">📋 Copiar texto</button>
       </div>
@@ -144,8 +144,9 @@
   <section class="painel">
     <h2>Histórico de solicitações</h2>
     <div class="aviso">
-      ⚠️ <b>Versão 1:</b> o histórico fica salvo <b>só neste navegador, neste aparelho</b>.
-      Para juntar tudo numa planilha, use <b>Exportar para Excel</b> e cole na planilha central.
+      ⚠️ O histórico fica salvo <b>só neste navegador, neste aparelho</b>.
+      Para mandar uma solicitação para a planilha da Coelba (Microsoft Forms), toque em <b>📊 Planilha</b> na linha dela e depois em Enviar no Forms.
+      Para baixar tudo de uma vez, use <b>Exportar para Excel</b>.
       As fotos não ficam no histórico (pesariam demais), só os dados.
     </div>
     <div class="acoes" style="margin:0 0 12px">
@@ -177,9 +178,6 @@
       <button class="btn sec" id="dlgZapWeb">💬 Abrir WhatsApp Web</button></div></li>
     <li><span class="num">2</span><div><b>Anexe as fotos e cole o texto</b><br>
       <span class="dica">Arraste as fotos da pasta Downloads para a conversa e cole o texto com <b>Ctrl+V</b>.</span></div></li>
-    <li><span class="num">3</span><div><b>Registre na planilha</b><br>
-      <span class="dica">Abre o Forms já preenchido em outra aba. Confira e clique em <b>Enviar</b> lá.</span><br>
-      <button class="btn" id="dlgPlanilha">📊 Abrir planilha (Forms)</button></div></li>
   </ol>
   <div class="acoes">
     <button class="btn leve" id="dlgCopiar">📋 Copiar texto de novo</button>
@@ -476,6 +474,7 @@ async function adicionarFotos(arquivos){
   const boas = res.filter(r => r.status === "fulfilled").map(r => r.value);
   const cabem = boas.slice(0, CONFIG.maxFotos - fotos.length);
   fotos.push(...cabem);
+  cabem.forEach(prepararJpg);   // já deixa o JPEG pronto para o Enviar
   desenharGaleria(); atualizar();
   const avisos = [];
   if (boas.length < arquivos.length) avisos.push(`${arquivos.length - boas.length} arquivo(s) não abriram como imagem.`);
@@ -548,10 +547,13 @@ function linkGps(v){
    ===================================================================== */
 const ativo = c => !c.se || c.se();   // campo condicional está valendo agora?
 function faltando(){
-  return ORDEM_TELA.filter(c => ativo(c) && c.obrig && !(
-    c.tipo === "arquivo" ? fotos.length :
-    c.tipo === "numero"  ? Number(estado[c.id]) >= 1 :        // "0" ou "-5" não valem como quantidade
-    String(estado[c.id]||"").trim()));
+  return ORDEM_TELA.filter(c => ativo(c) && (
+    // Número opcional: vazio pode, mas se preencheu tem que ser 1 ou mais ("0" ou "-5" não valem)
+    c.tipo === "numero" && !c.obrig ? String(estado[c.id]||"").trim() !== "" && !(Number(estado[c.id]) >= 1) :
+    c.obrig && !(
+      c.tipo === "arquivo" ? fotos.length :
+      c.tipo === "numero"  ? Number(estado[c.id]) >= 1 :
+      String(estado[c.id]||"").trim())));
 }
 /* Quantidade de clientes: opcional, então pode vir vazia */
 function qtdTexto(){ return String(estado.qtdClientes||"").trim(); }
@@ -646,7 +648,12 @@ async function copiar(){
 /* "foto_999001_2.jpg": o número da ocorrência no nome ajuda a achar depois */
 function nomeFoto(i){ return `foto_${(estado.ocorrencia||"sem-numero").replace(/[^\w-]+/g,"_")}_${i+1}.jpg`; }
 async function fotosComoArquivos(){
-  return Promise.all(fotos.map((cv, i) => canvasParaArquivo(cv, nomeFoto(i), "image/jpeg")));
+  return Promise.all(fotos.map(async (cv, i) => new File([cv._jpg || await prepararJpg(cv)], nomeFoto(i), {type: "image/jpeg"})));
+}
+/* Converte a foto em JPEG uma vez só, assim que ela entra, e guarda no próprio canvas */
+async function prepararJpg(cv){
+  if (!cv._jpg) cv._jpg = await new Promise(ok => cv.toBlob(ok, "image/jpeg", .85));
+  return cv._jpg;
 }
 /* PC: baixa as fotos (já reduzidas) para anexar no WhatsApp Web */
 function baixarFotos(){
@@ -655,68 +662,60 @@ function baixarFotos(){
     a.download = nomeFoto(i); a.href = cv.toDataURL("image/jpeg", .85); a.click();
   });
 }
-/* Transforma um <canvas> em arquivo de imagem, pronto para compartilhar */
-async function canvasParaArquivo(canvas, nome, tipo){
-  const blob = await new Promise(ok => canvas.toBlob(ok, tipo, .85));   // .85 = qualidade do JPEG (o PNG ignora)
-  return new File([blob], nome, {type: tipo});
-}
 /* Monta o link do Forms já preenchido com esta solicitação.
    Pergunta de ESCOLHA vai entre aspas ("Sim"), igual ao link que o próprio Forms gera. */
-function linkPlanilha(){
+function linkPlanilha(r = {...estado, id: idAtual}){
   const c = FORMS.codigos, partes = [];
   const por = (id, valor, escolha) => {
     valor = String(valor ?? "").trim();
     if (!c[id] || !valor) return;
     partes.push(c[id] + "=" + encodeURIComponent(escolha ? `"${valor}"` : valor));
   };
-  por("id", idAtual);
-  por("data", fmtData(estado.data));
-  for (const k of ["utd","ocorrencia","equipe","nomeSol","matricula","relato","material","refFisica","refEletrica","pg","obs"]) por(k, estado[k]);
-  por("gps", linkGps((estado.gps||"").trim()));
-  for (const k of ["interrompido","turma","caminhao","tensaoPrim","tensaoSec"]) por(k, estado[k], true);
-  if (estado.interrompido === "Sim") por("qtdClientes", estado.qtdClientes);
+  por("id", r.id);
+  por("data", fmtData(r.data));
+  for (const k of ["utd","ocorrencia","equipe","nomeSol","matricula","relato","material","refFisica","refEletrica","pg","obs"]) por(k, r[k]);
+  por("gps", linkGps(String(r.gps||"").trim()));
+  for (const k of ["interrompido","turma","caminhao","tensaoPrim","tensaoSec"]) por(k, r[k], true);
+  if (r.interrompido === "Sim") por("qtdClientes", r.qtdClientes);
   return FORMS.url + (partes.length ? "&" + partes.join("&") : "");
 }
-/* Abre o Forms NA MESMA ABA. Abrir em aba nova depois do compartilhar seria bloqueado
-   pelo navegador (pop-up). A solicitação já está salva no histórico, então nada se perde. */
-function irParaPlanilha(){
-  if (!conferir()) return;
-  // No PC o clique é direto, então dá para abrir em outra aba e o formulário continua aberto.
-  if (!navigator.share){ abrirPlanilhaNovaAba(); return; }
-  toast("Abrindo a planilha... é só tocar em Enviar (Submit) no fim do Forms.");
-  setTimeout(() => { location.href = linkPlanilha(); }, 900);
-}
-function abrirPlanilhaNovaAba(){
-  const aba = window.open(linkPlanilha(), "_blank");
-  if (!aba) location.href = linkPlanilha();   // se o navegador bloquear a aba nova, abre nesta
+/* Planilha: desde 31/12 não abre sozinha depois do Enviar. Fica no Histórico, um botão por linha,
+   e abre o Forms preenchido com aquela solicitação em outra aba. */
+function abrirPlanilha(r){
+  const link = linkPlanilha(r);
+  const aba = window.open(link, "_blank");
+  if (!aba) location.href = link;   // se o navegador bloquear a aba nova, abre nesta
 }
 /* PC: a janela guia os 3 passos (WhatsApp Web, anexar e colar, planilha) */
-function abrirDlgEnviar(){
-  $("#dlgPlanilha").textContent = "📊 Abrir planilha (Forms)";
-  $("#dlgEnviar").showModal();
-}
+function abrirDlgEnviar(){ $("#dlgEnviar").showModal(); }
 
 /* Enviar: abre o "compartilhar" do aparelho com as fotos E o texto juntos.
    No Zap, o texto vira a legenda das fotos (e já leva o link da localização).
    O texto também vai para a área de transferência: se algum aparelho deixar a legenda de fora,
    é só colar. Se o navegador não compartilhar arquivos (PC), baixa as fotos e abre a janela de passos. */
+let enviando = false;   // trava: dois toques seguidos no Enviar abriam o compartilhar duas vezes
 async function compartilhar(){
-  if (!conferir()) return;
-  await copiarTexto();
-  const texto = textoZap();
+  if (enviando || !conferir()) return;
+  enviando = true;
   try {
+    const texto = textoZap();
+    // As fotos viram arquivo ANTES de qualquer espera longa: o navegador só deixa abrir o
+    // compartilhar logo depois do toque, e com 6 fotos a conversão podia passar do tempo.
     const arquivos = await fotosComoArquivos();
+    await copiarTexto();
     const dados = arquivos.length ? {files: arquivos, text: texto} : {text: texto};
-    if (navigator.share && (!arquivos.length || (navigator.canShare && navigator.canShare(dados)))){
+    const podeCompartilhar = navigator.share && (!arquivos.length || (navigator.canShare && navigator.canShare(dados)));
+    if (!podeCompartilhar){ baixarFotos(); abrirDlgEnviar(); return; }   // PC ou navegador antigo
+    try {
       await navigator.share(dados);
-      irParaPlanilha();   // voltou do Zap: registra na planilha
-      return;
+      toast("✅ Solicitação salva no histórico deste aparelho.");
+    } catch (erro) {
+      if (erro.name === "AbortError") return;   // a pessoa fechou a janela de compartilhar
+      toast("Não consegui abrir o compartilhar. Toque em Enviar de novo (o texto já está copiado).");
     }
-  } catch (erro) {
-    if (erro.name === "AbortError") return;   // a pessoa fechou a janela de compartilhar
+  } finally {
+    enviando = false;
   }
-  baixarFotos();
-  abrirDlgEnviar();
 }
 
 /* =====================================================================
@@ -760,8 +759,12 @@ function desenharHistorico(){
       <td><span class="tag ${r.interrompido==="Sim"?"sim":"nao"}">${esc(r.interrompido)}${r.interrompido==="Sim" && r.qtdClientes ? " · " + esc(r.qtdClientes) : ""}</span></td>
       <td>${esc((r.relato||"").slice(0,70))}${(r.relato||"").length>70?"…":""}</td>
       <td style="white-space:nowrap"><button class="btn sec" data-abrir="${r.id}">Abrir</button>
+          <button class="btn sec" data-planilha="${r.id}">📊 Planilha</button>
           <button class="btn perigo" data-apagar="${r.id}">✕</button></td></tr>`).join("");
   tab.querySelectorAll("[data-abrir]").forEach(b => b.onclick = () => abrirRegistro(b.dataset.abrir));
+  tab.querySelectorAll("[data-planilha]").forEach(b => b.onclick = () => {
+    const r = lerHist().find(x => x.id === b.dataset.planilha); if (r) abrirPlanilha(r);
+  });
   tab.querySelectorAll("[data-apagar]").forEach(b => b.onclick = () => {
     if (!confirm("Apagar esta solicitação do histórico deste PC?")) return;
     gravarHist(lerHist().filter(r => r.id !== b.dataset.apagar)); desenharHistorico();
@@ -773,6 +776,7 @@ function abrirRegistro(id){
   const r = lerHist().find(x => x.id === id); if (!r) return;
   limpar(false);
   for (const c of CAMPOS) if (c.tipo !== "arquivo") estado[c.id] = r[c.id] || "";
+  if (estado.tensaoSec === "440/254 V") estado.tensaoSec = "440/220 V";   // registros de antes da correção de 31/12
   idAtual = r.id; preencherCampos(); mostrar("form");
   toast(r.temFoto ? "Aberta. Anexe as fotos de novo antes de enviar." : "Solicitação aberta.");
 }
@@ -928,6 +932,7 @@ function preencherExemplo(){
     gps: "0.000000, 0.000000", obs: "Dados fictícios só para demonstração."
   });
   fotos = [fotoDeMentira("FOTO DE EXEMPLO 1", "#9fc9e6"), fotoDeMentira("FOTO DE EXEMPLO 2", "#f2c9a0")];
+  fotos.forEach(prepararJpg);
   desenharGaleria();
   preencherCampos();
   toast("Exemplo preenchido com dados fictícios 🧪");
@@ -977,7 +982,6 @@ $("#btnCopiar").onclick = copiar;
 $("#barraEnviar").onclick = compartilhar;
 $("#barraFalta").onclick = irParaFaltando;
 $("#dlgZapWeb").onclick = () => window.open("https://web.whatsapp.com/", "_blank");
-$("#dlgPlanilha").onclick = () => { abrirPlanilhaNovaAba(); $("#dlgPlanilha").textContent = "📊 Abrir de novo"; };
 $("#dlgCopiar").onclick = async () => { await copiarTexto(); toast("Texto copiado de novo."); };
 $("#dlgPng").onclick = baixarFotos;
 $("#dlgFechar").onclick = () => $("#dlgEnviar").close();
