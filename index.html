@@ -66,20 +66,18 @@
   .so-celular{display:none}
   @media (hover:none) and (pointer:coarse){
     .so-celular{display:inline-block}
-    /* No celular o principal é Enviar; Baixar e Copiar viram secundários */
-    #btnCompartilhar{background:var(--verde);border-color:var(--verde);color:#fff;text-decoration:none;padding:9px 18px;order:-1}
-    #btnCopiar{background:#fff;color:var(--verde-esc)}
   }
-  /* Barra fixa embaixo, só quando a tela é estreita (formulário e prévia empilhados) */
-  #barra{display:none}
-  @media (max-width:900px){
-    #barra{position:fixed;z-index:10;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;background:#fff;border-top:1px solid var(--borda);
-           padding:8px 14px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -4px 14px rgba(0,0,0,.1)}
-    #barraFalta{flex:1;min-height:46px;border:none;background:none;text-align:left;font:inherit;font-size:15px;font-weight:600;color:var(--vermelho);cursor:pointer}
-    #barraFalta.ok{color:var(--verde)}
-    body{padding-bottom:80px}      /* para a barra não cobrir o fim da página */
-    #toast{bottom:84px!important}
-  }
+  /* Barra fixa embaixo, no celular E no PC: o "📤 Enviar" dela é o único botão de envio (31/12) */
+  #barra{position:fixed;z-index:10;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;background:#fff;border-top:1px solid var(--borda);
+         padding:8px 14px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -4px 14px rgba(0,0,0,.1)}
+  #barraFalta{flex:1;min-height:46px;border:none;background:none;text-align:left;font:inherit;font-size:15px;font-weight:600;color:var(--vermelho);cursor:pointer}
+  #barraFalta.ok{color:var(--verde)}
+  @media (min-width:901px){ #barra{padding-left:max(14px, calc(50% - 557px));padding-right:max(14px, calc(50% - 557px))} }   /* no PC, alinhada com o conteúdo */
+  body{padding-bottom:80px}      /* para a barra não cobrir o fim da página */
+  #toast{bottom:84px!important}
+  /* Ações secundárias da mensagem: pequenas e cinzas, para não competir com o Enviar */
+  .acoes.discreto{margin-top:6px;gap:4px}
+  .acoes.discreto .btn{min-height:36px;font-size:13px;color:var(--cinza);padding:6px 8px}
   #gpsAviso{font-size:13px;margin-top:6px}
   .erro #btnFoto,.erro #btnCamera{border-color:var(--vermelho);background:#fff6f6}
   table{width:100%;border-collapse:collapse;font-size:13px}
@@ -133,14 +131,11 @@
     <div class="painel">
       <h2>Mensagem para o WhatsApp</h2>
       <pre id="texto"></pre>
-      <div class="acoes">
-        <button class="btn" id="btnCompartilhar">📤 Enviar solicitação</button>
-        <button class="btn sec" id="btnCopiar">📋 Copiar texto</button>
+      <div class="dica">Para enviar, use o <b>📤 Enviar</b> da barra de baixo: o texto e as fotos vão juntos para o Zap e, na volta, abre a planilha já preenchida.</div>
+      <div class="acoes discreto">
+        <button class="btn leve" id="btnCopiar">📋 Copiar texto</button>
         <button class="btn leve" id="btnZap">Abrir no WhatsApp (só texto)</button>
-        <button class="btn leve" id="btnSalvar">Salvar no histórico</button>
-        <button class="btn leve" id="btnPlanilha">📊 Registrar na planilha</button>
       </div>
-      <div class="dica">Ao tocar em Enviar solicitação: o texto (com o link da localização) e as fotos vão juntos para o Zap. O texto também fica copiado, caso precise colar. No PC, as fotos são baixadas e abre uma janela com os passos. Depois abre a planilha (Microsoft Forms) já preenchida: lá é só tocar em Enviar. A solicitação também fica no histórico deste aparelho.</div>
     </div>
   </section>
 </main>
@@ -985,11 +980,8 @@ $("#btnLimpar").onclick = () => limpar();
 $("#btnExemplo").onclick = preencherExemplo;
 $("#btnCopiar").onclick = copiar;
 $("#btnZap").onclick = abrirZap;
-$("#btnCompartilhar").onclick = compartilhar;
 $("#barraEnviar").onclick = compartilhar;
 $("#barraFalta").onclick = irParaFaltando;
-$("#btnSalvar").onclick = () => salvarHistorico(false);
-$("#btnPlanilha").onclick = irParaPlanilha;
 $("#dlgZapWeb").onclick = () => window.open("https://web.whatsapp.com/", "_blank");
 $("#dlgPlanilha").onclick = () => { abrirPlanilhaNovaAba(); $("#dlgPlanilha").textContent = "📊 Abrir de novo"; };
 $("#dlgCopiar").onclick = async () => { await copiarTexto(); toast("Texto copiado de novo."); };
