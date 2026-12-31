@@ -12,7 +12,9 @@ self.addEventListener("fetch", e => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const r = await fetch(e.request, {signal: AbortSignal.timeout(4000)});
+      // cache:"no-cache" = pergunta ao servidor se mudou (sem isso o navegador podia mostrar
+      // a versão antiga por até 10 minutos depois de uma atualização no GitHub)
+      const r = await fetch(e.request.url, {cache: "no-cache", signal: AbortSignal.timeout(4000)});
       if (r.ok) await cache.put("./", r.clone());
       return r;
     } catch {
