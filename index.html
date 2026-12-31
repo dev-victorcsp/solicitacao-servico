@@ -134,7 +134,6 @@
       <div class="dica">Para enviar, use o <b>📤 Enviar</b> da barra de baixo: o texto e as fotos vão juntos para o Zap e, na volta, abre a planilha já preenchida.</div>
       <div class="acoes discreto">
         <button class="btn leve" id="btnCopiar">📋 Copiar texto</button>
-        <button class="btn leve" id="btnZap">Abrir no WhatsApp (só texto)</button>
       </div>
     </div>
   </section>
@@ -644,10 +643,6 @@ async function copiar(){
   await copiarTexto();
   toast("Texto copiado! É só colar no grupo 📋");
 }
-function abrirZap(){
-  if (!conferir()) return;
-  window.open("https://wa.me/?text=" + encodeURIComponent(textoZap()), "_blank");
-}
 /* "foto_999001_2.jpg": o número da ocorrência no nome ajuda a achar depois */
 function nomeFoto(i){ return `foto_${(estado.ocorrencia||"sem-numero").replace(/[^\w-]+/g,"_")}_${i+1}.jpg`; }
 async function fotosComoArquivos(){
@@ -979,7 +974,6 @@ $("#abaHist").onclick = () => mostrar("hist");
 $("#btnLimpar").onclick = () => limpar();
 $("#btnExemplo").onclick = preencherExemplo;
 $("#btnCopiar").onclick = copiar;
-$("#btnZap").onclick = abrirZap;
 $("#barraEnviar").onclick = compartilhar;
 $("#barraFalta").onclick = irParaFaltando;
 $("#dlgZapWeb").onclick = () => window.open("https://web.whatsapp.com/", "_blank");
